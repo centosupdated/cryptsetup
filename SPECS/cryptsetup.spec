@@ -1,6 +1,6 @@
 Summary: A utility for setting up encrypted disks
 Name: cryptsetup
-Version: 1.6.2
+Version: 1.6.3
 Release: 2%{?dist}
 License: GPLv2+ and LGPLv2+
 Group: Applications/System
@@ -18,7 +18,6 @@ Requires: libpwquality >= 1.2.0
 %define dracutmodulesdir %{_prefix}/lib/dracut/modules.d
 %define upstream_version %{version}
 Source0: http://cryptsetup.googlecode.com/files/cryptsetup-%{upstream_version}.tar.bz2
-Patch0: cryptsetup-reencrypt-module.patch
 
 %if 0%{?fedora} >= 19 || 0%{?rhel} >= 7
 %define configure_cipher --enable-gcrypt-pbkdf2
@@ -90,7 +89,6 @@ for setting up disk encryption using dm-crypt kernel module.
 
 %prep
 %setup -q -n cryptsetup-%{upstream_version}
-%patch0 -p1
 chmod -x python/pycryptsetup-test.py
 
 %build
@@ -106,7 +104,6 @@ make %{?_smp_mflags}
   %{?__debug_package:%{__debug_install_post}} \
   %{__arch_install_post} \
   %{__os_install_post} \
-  fipshmac -d %{buildroot}/%{_libdir}/fipscheck %{buildroot}/%{_sbindir}/cryptsetup \
   fipshmac -d %{buildroot}/%{_libdir}/fipscheck %{buildroot}/%{_libdir}/libcryptsetup.so.* \
 %{nil}
 
@@ -128,7 +125,6 @@ install -m755 misc/dracut_90reencrypt/reencrypt.sh %{buildroot}/%{dracutmodulesd
 %doc COPYING AUTHORS FAQ docs/*ReleaseNotes
 %{_mandir}/man8/cryptsetup.8.gz
 %{_sbindir}/cryptsetup
-%{_libdir}/fipscheck/cryptsetup.hmac
 
 %files -n veritysetup
 %doc COPYING
@@ -161,6 +157,21 @@ install -m755 misc/dracut_90reencrypt/reencrypt.sh %{buildroot}/%{dracutmodulesd
 %clean
 
 %changelog
+* Fri Jan 24 2014 Daniel Mach <dmach@redhat.com> - 1.6.3-2
+- Mass rebuild 2014-01-24
+
+* Mon Jan 6 2014 Ondrej Kozina <okozina@redhat.com> - 1.6.3-1
+- Update to cryptsetup 1.6.3.
+- various fixes related to block devices with 4KiB sectors
+- enable reencryption using specific keyslot (dracut module)
+- fix failure in reading last keyslot from external LUKS header
+- update FIPS POST to be complaint with actual requirements
+- fix hash limiting if parameter is not numeric
+- Resolves: #1028362 #1029032 #1029406 #1030288 #1034388 #1038097
+
+* Fri Dec 27 2013 Daniel Mach <dmach@redhat.com> - 1.6.2-3
+- Mass rebuild 2013-12-27
+
 * Tue Nov 5 2013 Ondrej Kozina <okozina@redhat.com> - 1.6.2-2
 - 90reencrypt: Move conflict with 90crypt to install() section.
 - 90reencrypt: Drop to emergency_shell after successful reencryption.
