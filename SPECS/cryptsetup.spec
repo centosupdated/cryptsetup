@@ -1,23 +1,32 @@
+%{!?python_sitearch: %global python_sitearch %(%{__python} -c "from distutils.sysconfig import get_python_lib; print get_python_lib(1)")}
+
+%define python3_enable 0
+
 Summary: A utility for setting up encrypted disks
 Name: cryptsetup
-Version: 1.6.3
-Release: 2%{?dist}
+Version: 1.6.6
+Release: 3%{?dist}
 License: GPLv2+ and LGPLv2+
 Group: Applications/System
 URL: http://cryptsetup.googlecode.com/
 BuildRequires: libgcrypt-devel, popt-devel, device-mapper-devel
 BuildRequires: libgpg-error-devel, libuuid-devel, libsepol-devel
 BuildRequires: libselinux-devel, python-devel, libpwquality-devel
+%if %{python3_enable}
+BuildRequires: python3-devel
+%endif
 BuildRequires: fipscheck-devel >= 1.3.0
 Provides: cryptsetup-luks = %{version}-%{release}
 Obsoletes: cryptsetup-luks < 1.4.0
-Requires: cryptsetup-libs = %{version}-%{release}
-Requires: fipscheck-lib%{_isa} >= 1.3.0
+Requires: cryptsetup-libs%{?_isa} = %{version}-%{release}
+Requires: fipscheck-lib%{?_isa} >= 1.3.0
 Requires: libpwquality >= 1.2.0
 
 %define dracutmodulesdir %{_prefix}/lib/dracut/modules.d
 %define upstream_version %{version}
-Source0: http://cryptsetup.googlecode.com/files/cryptsetup-%{upstream_version}.tar.bz2
+Source0: https://www.kernel.org/pub/linux/utils/cryptsetup/v1.6/cryptsetup-%{upstream_version}.tar.xz
+Patch0: %{name}-1.6.7-use-fsync-isntead-of-odirect.patch
+Patch1: %{name}-1.6.7-drop-fips-post.patch
 
 %if 0%{?fedora} >= 19 || 0%{?rhel} >= 7
 %define configure_cipher --enable-gcrypt-pbkdf2
@@ -47,10 +56,11 @@ Group: System Environment/Libraries
 Summary: Cryptsetup shared library
 Provides: cryptsetup-luks-libs = %{version}-%{release}
 Obsoletes: cryptsetup-luks-libs < 1.4.0
-Requires: fipscheck-lib%{_isa} >= 1.3.0
+Obsoletes: cryptsetup-reencrypt-libs < 1.6.5
+Requires: fipscheck-lib%{?_isa} >= 1.3.0
 # Need support for empty password in gcrypt PBKDF2
 %if 0%{?fedora} >= 19 || 0%{?rhel} >= 7
-Requires: libgcrypt >= 1.5.0-9
+Requires: libgcrypt >= 1.5.3-3
 %endif
 
 %description libs
@@ -68,11 +78,13 @@ disk verification using dm-verity kernel module.
 %package reencrypt
 Group: Applications/System
 Summary: A utility for offline reencryption of LUKS encrypted disks.
+Provides: cryptsetup-reencrypt = %{version}-%{release}
+Obsoletes: cryptsetup-reencrypt < 1.6.5
 Requires: cryptsetup-libs = %{version}-%{release}
 
 %description reencrypt
 This package contains cryptsetup-reencrypt utility which
-can be used for offline reencryption of disk in site.
+can be used for offline reencryption of disk in situ.
 Also includes dracut module required to perform reencryption
 of device containing a root filesystem.
 
@@ -87,9 +99,28 @@ Obsoletes: python-cryptsetup < 1.4.0
 This package provides Python bindings for libcryptsetup, a library
 for setting up disk encryption using dm-crypt kernel module.
 
+%if %{python3_enable}
+%package python3
+Group: System Environment/Libraries
+Summary: Python3 bindings for libcryptsetup
+Requires: %{name}-libs = %{version}-%{release}
+Provides: python3-cryptsetup = %{version}-%{release}
+
+%description python3
+This package provides Python bindings for libcryptsetup, a library
+for setting up disk encryption using dm-crypt kernel module.
+%endif
+
 %prep
 %setup -q -n cryptsetup-%{upstream_version}
+%patch0 -p1
+%patch1 -p1
 chmod -x python/pycryptsetup-test.py
+
+%if %{python3_enable}
+# copy the whole directory for the python3 build
+cp -a . %{py3dir}
+%endif
 
 %build
 %configure --enable-python --enable-fips --enable-cryptsetup-reencrypt --enable-pwquality %{?configure_cipher}
@@ -98,18 +129,25 @@ sed -i 's|^hardcode_libdir_flag_spec=.*|hardcode_libdir_flag_spec=""|g' libtool
 sed -i 's|^runpath_var=LD_RUN_PATH|runpath_var=DIE_RPATH_DIE|g' libtool
 make %{?_smp_mflags}
 
-%install
-# Generate HMAC checksums (FIPS)
-%define __spec_install_post \
-  %{?__debug_package:%{__debug_install_post}} \
-  %{__arch_install_post} \
-  %{__os_install_post} \
-  fipshmac -d %{buildroot}/%{_libdir}/fipscheck %{buildroot}/%{_libdir}/libcryptsetup.so.* \
-%{nil}
+%if %{python3_enable}
+pushd %{py3dir}
+%configure --enable-python --with-python_version=3
+make %{?_smp_mflags}
+popd
+%endif
 
+%install
 make install DESTDIR=%{buildroot}
 rm -rf %{buildroot}/%{_libdir}/*.la
 install -d %{buildroot}/%{_libdir}/fipscheck
+
+%if %{python3_enable}
+pushd %{py3dir}
+make install DESTDIR=%{buildroot}
+rm -rf %{buildroot}/%{_libdir}/*.la
+popd
+%endif
+
 %find_lang cryptsetup
 
 install -d -m755 %{buildroot}/%{dracutmodulesdir}/90reencrypt
@@ -122,17 +160,22 @@ install -m755 misc/dracut_90reencrypt/reencrypt.sh %{buildroot}/%{dracutmodulesd
 %postun -n cryptsetup-libs -p /sbin/ldconfig
 
 %files
-%doc COPYING AUTHORS FAQ docs/*ReleaseNotes
+%{!?_licensedir:%global license %%doc}
+%license COPYING
+%doc AUTHORS FAQ docs/*ReleaseNotes
 %{_mandir}/man8/cryptsetup.8.gz
 %{_sbindir}/cryptsetup
 
 %files -n veritysetup
-%doc COPYING
+%{!?_licensedir:%global license %%doc}
+%license COPYING
 %{_mandir}/man8/veritysetup.8.gz
 %{_sbindir}/veritysetup
 
 %files reencrypt
-%doc COPYING misc/dracut_90reencrypt/README
+%{!?_licensedir:%global license %%doc}
+%license COPYING
+%doc misc/dracut_90reencrypt/README
 %{_mandir}/man8/cryptsetup-reencrypt.8.gz
 %{_sbindir}/cryptsetup-reencrypt
 %{dracutmodulesdir}/90reencrypt
@@ -145,18 +188,41 @@ install -m755 misc/dracut_90reencrypt/reencrypt.sh %{buildroot}/%{dracutmodulesd
 %{_libdir}/pkgconfig/libcryptsetup.pc
 
 %files libs -f cryptsetup.lang
-%doc COPYING COPYING.LGPL
+%{!?_licensedir:%global license %%doc}
+%license COPYING COPYING.LGPL
 %{_libdir}/libcryptsetup.so.*
-%{_libdir}/fipscheck/libcryptsetup.so.*.hmac
 
 %files python
-%doc COPYING.LGPL python/pycryptsetup-test.py
+%{!?_licensedir:%global license %%doc}
+%license COPYING.LGPL
+%doc python/pycryptsetup-test.py
 %exclude %{python_sitearch}/pycryptsetup.la
 %{python_sitearch}/pycryptsetup.so
+
+%if %{python3_enable}
+%files python3
+%{!?_licensedir:%global license %%doc}
+%license COPYING.LGPL
+%doc python/pycryptsetup-test.py
+%exclude %{python3_sitearch}/pycryptsetup.la
+%{python3_sitearch}/pycryptsetup.so
+%endif
 
 %clean
 
 %changelog
+* Thu Dec 18 2014 Ondrej Kozina <okozina@redhat.com> - 1.6.6-3
+- drop FIPS power on self test and library checksum
+- Resolves: #1158897
+
+* Mon Sep 29 2014 Ondrej Kozina <okozina@redhat.com> - 1.6.6-2
+- patch: fix failures related to reencrypt log files
+- Resolves: #1140199
+
+* Mon Sep  8 2014 Ondrej Kozina <okozina@redhat.com> - 1.6.6-1
+- Update to cryptsetup 1.6.6.
+- Resolves: #1117372 #1038097
+
 * Fri Jan 24 2014 Daniel Mach <dmach@redhat.com> - 1.6.3-2
 - Mass rebuild 2014-01-24
 
