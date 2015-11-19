@@ -4,8 +4,8 @@
 
 Summary: A utility for setting up encrypted disks
 Name: cryptsetup
-Version: 1.6.6
-Release: 3%{?dist}
+Version: 1.6.7
+Release: 1%{?dist}
 License: GPLv2+ and LGPLv2+
 Group: Applications/System
 URL: http://cryptsetup.googlecode.com/
@@ -15,18 +15,15 @@ BuildRequires: libselinux-devel, python-devel, libpwquality-devel
 %if %{python3_enable}
 BuildRequires: python3-devel
 %endif
-BuildRequires: fipscheck-devel >= 1.3.0
 Provides: cryptsetup-luks = %{version}-%{release}
 Obsoletes: cryptsetup-luks < 1.4.0
 Requires: cryptsetup-libs%{?_isa} = %{version}-%{release}
-Requires: fipscheck-lib%{?_isa} >= 1.3.0
 Requires: libpwquality >= 1.2.0
 
 %define dracutmodulesdir %{_prefix}/lib/dracut/modules.d
 %define upstream_version %{version}
 Source0: https://www.kernel.org/pub/linux/utils/cryptsetup/v1.6/cryptsetup-%{upstream_version}.tar.xz
-Patch0: %{name}-1.6.7-use-fsync-isntead-of-odirect.patch
-Patch1: %{name}-1.6.7-drop-fips-post.patch
+Patch0: %{name}-avoid-rh-kernel-bug.patch
 
 %if 0%{?fedora} >= 19 || 0%{?rhel} >= 7
 %define configure_cipher --enable-gcrypt-pbkdf2
@@ -57,7 +54,6 @@ Summary: Cryptsetup shared library
 Provides: cryptsetup-luks-libs = %{version}-%{release}
 Obsoletes: cryptsetup-luks-libs < 1.4.0
 Obsoletes: cryptsetup-reencrypt-libs < 1.6.5
-Requires: fipscheck-lib%{?_isa} >= 1.3.0
 # Need support for empty password in gcrypt PBKDF2
 %if 0%{?fedora} >= 19 || 0%{?rhel} >= 7
 Requires: libgcrypt >= 1.5.3-3
@@ -114,7 +110,6 @@ for setting up disk encryption using dm-crypt kernel module.
 %prep
 %setup -q -n cryptsetup-%{upstream_version}
 %patch0 -p1
-%patch1 -p1
 chmod -x python/pycryptsetup-test.py
 
 %if %{python3_enable}
@@ -139,7 +134,6 @@ popd
 %install
 make install DESTDIR=%{buildroot}
 rm -rf %{buildroot}/%{_libdir}/*.la
-install -d %{buildroot}/%{_libdir}/fipscheck
 
 %if %{python3_enable}
 pushd %{py3dir}
@@ -211,6 +205,12 @@ install -m755 misc/dracut_90reencrypt/reencrypt.sh %{buildroot}/%{dracutmodulesd
 %clean
 
 %changelog
+* Thu Jun 18 2015 Ondrej Kozina <okozina@redhat.com> - 1.6.7-1
+- Update to cryptsetup 1.6.7.
+- patch: avoid use of kernel crypto API socket which is known
+  to be broken in RHEL7.0 kernel (7.1+ is fine).
+- Resolves: #1206170
+
 * Thu Dec 18 2014 Ondrej Kozina <okozina@redhat.com> - 1.6.6-3
 - drop FIPS power on self test and library checksum
 - Resolves: #1158897
