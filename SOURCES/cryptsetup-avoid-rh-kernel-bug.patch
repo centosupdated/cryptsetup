@@ -8,8 +8,8 @@
  
  #ifndef AF_ALG
  #define AF_ALG 38
-@@ -113,6 +114,35 @@ int crypt_kernel_socket_init(struct sockaddr_alg *sa, int *tfmfd, int *opfd)
- 	return 0;
+@@ -88,6 +89,35 @@ int crypt_cipher_blocksize(const char *n
+ 	return ca ? ca->blocksize : -EINVAL;
  }
  
 +static size_t pagesize(size_t defsize)
@@ -42,18 +42,15 @@
 +}
 +
  /*
-  *ciphers
+  * ciphers
   *
-@@ -130,6 +160,9 @@ int crypt_cipher_init(struct crypt_cipher **ctx, const char *name,
+@@ -104,6 +134,9 @@ int crypt_cipher_init(struct crypt_ciphe
+ 		.salg_type = "skcipher",
  	};
- 	int r;
  
-+	if ((r = check_rh_kernel_version()))
-+		return r;
++	if (check_rh_kernel_version())
++		return -ENOTSUP;
 +
  	h = malloc(sizeof(*h));
  	if (!h)
  		return -ENOMEM;
--- 
-2.4.3
-
