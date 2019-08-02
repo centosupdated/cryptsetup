@@ -1,0 +1,27 @@
+From 97b112e77173a8a7bf8ab0c14669b71539f26e4d Mon Sep 17 00:00:00 2001
+From: Ondrej Kozina <okozina@redhat.com>
+Date: Sat, 15 Jun 2019 15:47:53 +0200
+Subject: [PATCH] Remove overlooked config scratching from reencryption tests.
+
+---
+ tests/luks2-reencryption-test | 4 ----
+ 1 file changed, 4 deletions(-)
+
+diff --git a/tests/luks2-reencryption-test b/tests/luks2-reencryption-test
+index 93ed86c..81a52dd 100755
+--- a/tests/luks2-reencryption-test
++++ b/tests/luks2-reencryption-test
+@@ -22,10 +22,6 @@ PWD1="93R4P4pIqAH8"
+ PWD2="1cND4319812f"
+ PWD3="1-9Qu5Ejfnqv"
+ 
+-HAVE_KEYRING=$(grep -e "#define KERNEL_KEYRING" ../config.h)
+-test -n "$HAVE_KEYRING" || HAVE_KEYRING=0
+-HAVE_KEYRING=${HAVE_KEYRING: -1}
+-
+ function dm_crypt_features()
+ {
+ 	VER_STR=$(dmsetup targets | grep crypt | cut -f2 -dv)
+-- 
+1.8.3.1
+
