@@ -1,42 +1,16 @@
-%{!?python_sitearch: %global python_sitearch %(%{__python} -c "from distutils.sysconfig import get_python_lib; print get_python_lib(1)")}
-
-%if 0%{?fedora}
-%if 0%{?fedora} >= 29
 Obsoletes: python2-cryptsetup
-Obsoletes: cryptsetup-python3
-%global python2_enable 0
-%global python3_enable 0
-%else
-%global python2_enable 1
-%global python3_enable 1
-%endif
-%else
-Obsoletes: cryptsetup-python3
-%global python3_enable 0
-%if 0%{?rhel} == 7
-%global python2_enable 1
-%else
 Obsoletes: cryptsetup-python
-Obsoletes: python2-cryptsetup
-%global python2_enable 0
-%endif
-%endif
+Obsoletes: cryptsetup-python3
 
 Summary: A utility for setting up encrypted disks
 Name: cryptsetup
-Version: 2.0.6
-Release: 1%{?dist}
+Version: 2.2.0
+Release: 2%{?dist}
 License: GPLv2+ and LGPLv2+
 Group: Applications/System
 URL: https://gitlab.com/cryptsetup/cryptsetup
 BuildRequires: openssl-devel, popt-devel, device-mapper-devel
 BuildRequires: libuuid-devel, gcc, libblkid-devel
-%if %{python2_enable}
-BuildRequires: python2-devel
-%endif
-%if %{python3_enable}
-BuildRequires: python3-devel
-%endif
 BuildRequires: libpwquality-devel, json-c-devel
 Provides: cryptsetup-luks = %{version}-%{release}
 Obsoletes: cryptsetup-luks < 1.4.0
@@ -45,13 +19,13 @@ Requires: libpwquality >= 1.2.0
 
 %global upstream_version %{version}
 Source0: https://www.kernel.org/pub/linux/utils/cryptsetup/v2.0/cryptsetup-%{upstream_version}.tar.xz
-Patch0:  %{name}-make-api-test-2-default-LUKS2-hdr-size-aware.patch
-Patch1:  %{name}-make-reencryption-compat-test2-ready-for-different-L.patch
-Patch2:  %{name}-disable-luks2-integrity-test-until-next-usptream-rel.patch
-Patch3:  %{name}-increase-default-LUKS2-header-size-to-8MiBs.patch
-Patch4:  %{name}-make-align-test-ready-for-larger-LUKS2-hdr.patch
 # Following patch has to applied last
-Patch5:  %{name}-add-system-library-paths.patch
+Patch0:  %{name}-add-system-library-paths.patch
+# Remove the patch when (if ever) osci infrastructure gets stable enough
+Patch1:  %{name}-disable-verity-compat-test.patch
+Patch2:  %{name}-2.2.1-fix-mapped-segments-overflow-on-32bit-architectures.patch
+Patch3:  %{name}-2.2.1-take-optimal-io-size-in-account-with-LUKS2-reencrypt.patch
+Patch4:  %{name}-2.2.1-add-opt-io-size-parameter-to-LUKS2-reencrypt-test-de.patch
 
 %description
 The cryptsetup package contains a utility for setting up
@@ -105,76 +79,23 @@ Requires: cryptsetup-libs = %{version}-%{release}
 This package contains cryptsetup-reencrypt utility which
 can be used for offline reencryption of disk in situ.
 
-%if %{python2_enable}
-%package -n python2-cryptsetup
-Group: System Environment/Libraries
-Summary: Python bindings for libcryptsetup
-Requires: %{name}-libs = %{version}-%{release}
-%{?python_provide:%python_provide python2-cryptsetup}
-# Remove before F30
-Provides: %{name}-python = %{version}-%{release}
-Provides: %{name}-python%{?_isa} = %{version}-%{release}
-Obsoletes: %{name}-python < %{version}-%{release}
-Obsoletes: python-cryptsetup < 1.4.0
-
-%description -n python2-cryptsetup
-This package provides Python bindings for libcryptsetup, a library
-for setting up disk encryption using dm-crypt kernel module.
-%endif
-
-%if %{python3_enable}
-%package python3
-Group: System Environment/Libraries
-Summary: Python3 bindings for libcryptsetup
-Requires: %{name}-libs = %{version}-%{release}
-Provides: python3-cryptsetup = %{version}-%{release}
-
-%description python3
-This package provides Python bindings for libcryptsetup, a library
-for setting up disk encryption using dm-crypt kernel module.
-%endif
-
 %prep
 %setup -q -n cryptsetup-%{upstream_version}
-%patch0 -p1
 %patch1 -p1
 %patch2 -p1
 %patch3 -p1
 %patch4 -p1
-%patch5 -p1
-chmod -x python/pycryptsetup-test.py
+%patch0 -p1
 chmod -x misc/dracut_90reencrypt/*
 
-# copy the whole directory for the python3 build
-%if %{python3_enable}
-cp -a . %{py3dir}
-%endif
-
 %build
-%if %{python2_enable} || %{python3_enable}
-%configure --enable-python --enable-fips --enable-pwquality --enable-internal-sse-argon2 --with-crypto_backend=openssl --with-default-luks-format=LUKS2
-%else
 %configure --enable-fips --enable-pwquality --enable-internal-sse-argon2 --with-crypto_backend=openssl --with-default-luks-format=LUKS2
-%endif
 make %{?_smp_mflags}
-
-%if %{python3_enable}
-pushd %{py3dir}
-%configure --enable-python --with-python_version=3 --enable-fips --enable-pwquality --enable-internal-sse-argon2 --with-crypto_backend=openssl --with-default-luks-format=LUKS2
-make %{?_smp_mflags}
-popd
-%endif
 
 %install
 make install DESTDIR=%{buildroot}
 rm -rf %{buildroot}/%{_libdir}/*.la
 
-%if %{python3_enable}
-pushd %{py3dir}
-make install DESTDIR=%{buildroot}
-rm -rf %{buildroot}/%{_libdir}/*.la
-popd
-%endif
 %find_lang cryptsetup
 
 %post -n cryptsetup-libs -p /sbin/ldconfig
@@ -220,27 +141,31 @@ popd
 %{_tmpfilesdir}/cryptsetup.conf
 %ghost %attr(700, -, -) %dir /run/cryptsetup
 
-%if %{python2_enable}
-%files -n python2-cryptsetup
-%{!?_licensedir:%global license %%doc}
-%license COPYING.LGPL
-%doc python/pycryptsetup-test.py
-%exclude %{python_sitearch}/pycryptsetup.la
-%{python_sitearch}/pycryptsetup.so
-%endif
-
-%if %{python3_enable}
-%files python3
-%{!?_licensedir:%global license %%doc}
-%license COPYING.LGPL
-%doc python/pycryptsetup-test.py
-%exclude %{python3_sitearch}/pycryptsetup.la
-%{python3_sitearch}/pycryptsetup.so
-%endif
-
 %clean
 
 %changelog
+* Fri Aug 30 2019 Ondrej Kozina <okozina@redhat.com> - 2.2.0-2
+- patch: Fix mapped segments overflow on 32bit architectures.
+- patch: Take optimal io size in account with LUKS2 reencryption.
+- Resolves: #1742815 #1746532
+
+* Thu Aug 15 2019 Ondrej Kozina <okozina@redhat.com> - 2.2.0-1
+- Update to cryptsetup 2.2.0 (final)
+- Resolves: #1738263 #1740342 #1733391 #1729600 #1733390
+
+* Fri Jun 14 2019 Ondrej Kozina <okozina@redhat.com> - 2.2.0-0.2
+- Updates to reencryption feature.
+- Resolves: #1676622
+
+* Fri May 03 2019 Ondrej Kozina <okozina@redhat.com> - 2.2.0-0.1
+- Update to cryptsetup 2.2.0
+- remove python bits from spec file.
+- Resolves: #1676622
+
+* Thu Mar 21 2019 Milan Broz <mbroz@redhat.com> - 2.0.6-2
+- Add gating tests.
+- Resolves: #1682539
+
 * Mon Dec 03 2018 Ondrej Kozina <okozina@redhat.com> - 2.0.6-1
 - Update to cryptsetup 2.0.6
 - Enables all supported metadata sizes in LUKS2 validation code.
