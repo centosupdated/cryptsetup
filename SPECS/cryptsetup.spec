@@ -4,8 +4,8 @@ Obsoletes: cryptsetup-python3
 
 Summary: A utility for setting up encrypted disks
 Name: cryptsetup
-Version: 2.2.0
-Release: 0.2%{?dist}
+Version: 2.2.2
+Release: 1%{?dist}
 License: GPLv2+ and LGPLv2+
 Group: Applications/System
 URL: https://gitlab.com/cryptsetup/cryptsetup
@@ -17,13 +17,12 @@ Obsoletes: cryptsetup-luks < 1.4.0
 Requires: cryptsetup-libs = %{version}-%{release}
 Requires: libpwquality >= 1.2.0
 
-%global upstream_version %{version}-rc1
+%global upstream_version %{version}
 Source0: https://www.kernel.org/pub/linux/utils/cryptsetup/v2.0/cryptsetup-%{upstream_version}.tar.xz
 # Following patch has to applied last
 Patch0:  %{name}-add-system-library-paths.patch
 # Remove the patch when (if ever) osci infrastructure gets stable enough
 Patch1:  %{name}-disable-verity-compat-test.patch
-Patch2:  %{name}-2.2.0-remove-overlooked-config-scratching-from-reencryptio.patch
 
 %description
 The cryptsetup package contains a utility for setting up
@@ -80,7 +79,6 @@ can be used for offline reencryption of disk in situ.
 %prep
 %setup -q -n cryptsetup-%{upstream_version}
 %patch1 -p1
-%patch2 -p1
 %patch0 -p1
 chmod -x misc/dracut_90reencrypt/*
 
@@ -140,6 +138,23 @@ rm -rf %{buildroot}/%{_libdir}/*.la
 %clean
 
 %changelog
+* Mon Nov 18 2019 Ondrej Kozina <okozina@redhat.com> - 2.2.2-1
+- Update to cryptsetup 2.2.2
+- LUKS2 reencryption honors activation flags (one time and persistent).
+- LUKS2 reencryption works also without volume keys put in kernel
+  keyring service.
+- Resolves: #1757783 #1750680 #1753597 #1743399
+
+- Resolves: #1742815 #1746532
+* Fri Aug 30 2019 Ondrej Kozina <okozina@redhat.com> - 2.2.0-2
+- patch: Fix mapped segments overflow on 32bit architectures.
+- patch: Take optimal io size in account with LUKS2 reencryption.
+- Resolves: #1742815 #1746532
+
+* Thu Aug 15 2019 Ondrej Kozina <okozina@redhat.com> - 2.2.0-1
+- Update to cryptsetup 2.2.0 (final)
+- Resolves: #1738263 #1740342 #1733391 #1729600 #1733390
+
 * Fri Jun 14 2019 Ondrej Kozina <okozina@redhat.com> - 2.2.0-0.2
 - Updates to reencryption feature.
 - Resolves: #1676622
