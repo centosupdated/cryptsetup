@@ -30,7 +30,7 @@ Obsoletes: python2-cryptsetup
 Summary: A utility for setting up encrypted disks
 Name: cryptsetup
 Version: 2.0.3
-Release: 5%{?dist}
+Release: 6%{?dist}
 License: GPLv2+ and LGPLv2+
 Group: Applications/System
 URL: https://gitlab.com/cryptsetup/cryptsetup
@@ -83,7 +83,7 @@ Patch16: %{name}-2.0.4-allow-explicit-LUKS2-repair.patch
 Patch17: %{name}-2.0.4-update-crypt_repair-API-documentation-for-LUKS2.patch
 Patch18: %{name}-2.0.4-allow-LUKS2-repair-with-disabled-locks.patch
 # the configure patch must be applied last
-Patch19: %{name}-2.0.4-configure.patch
+Patch19: %{name}-configure.patch
 Patch20: %{name}-2.0.4-update-cryptsetup-man-page-for-type-option-usage.patch
 Patch21: %{name}-2.0.4-rephrase-error-message-for-invalid-type-param-in-con.patch
 Patch22: %{name}-2.0.4-fix-LUKS2-api-test.patch
@@ -98,6 +98,7 @@ Patch30: %{name}-2.0.6-reshuffle-config-and-keyslots-areas-validation-code.patch
 Patch31: %{name}-2.0.6-fix-keyslot-areas-validation.patch
 # keep validation tests up to date
 Patch32: %{name}-2.1.0-sync-LUKS2-validation-tests.patch
+Patch33: %{name}-2.2.1-reinstate-missing-backing-file-hint-for-loop-device.patch
 
 %if 0%{?fedora} >= 19 || 0%{?rhel} >= 7
 %define configure_cipher --enable-gcrypt-pbkdf2
@@ -219,6 +220,7 @@ for setting up disk encryption using dm-crypt kernel module.
 %patch30 -p1
 %patch31 -p1
 %patch32 -p1
+%patch33 -p1
 # the configure patch (always last)
 %patch19 -p1
 chmod -x python/pycryptsetup-test.py
@@ -349,6 +351,11 @@ install -m755 misc/dracut_90reencrypt/reencrypt-verbose.sh %{buildroot}/%{dracut
 %clean
 
 %changelog
+* Tue Aug 27 2019 Ondrej Kozina <okozina@redhat.com> - 2.0.3-6
+- patch: Reinstate missing backing file hint for loop device
+  during unlock.
+- Resolves: #1726287
+
 * Wed Apr 03 2019 Ondrej Kozina <okozina@redhat.com> - 2.0.3-5
 - patch: calculate alignment offset correctly for LUKS2 devices.
 - patch: fix memory leak in LUKS2 validation.
