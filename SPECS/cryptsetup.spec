@@ -5,7 +5,7 @@ Obsoletes: cryptsetup-python3
 Summary: A utility for setting up encrypted disks
 Name: cryptsetup
 Version: 2.3.7
-Release: 1%{?dist}
+Release: 2%{?dist}
 License: GPLv2+ and LGPLv2+
 Group: Applications/System
 URL: https://gitlab.com/cryptsetup/cryptsetup
@@ -26,6 +26,8 @@ Patch1:  %{name}-disable-verity-compat-test.patch
 Patch2:  %{name}-2.4.2-Do-not-try-to-set-compiler-optimization-flag-if-wipe.patch
 Patch3:  %{name}-2.4.2-Fix-bogus-memory-allocation-if-LUKS2-header-size-is-.patch
 Patch4:  %{name}-2.5.0-Fix-typo-in-repair-prompt.patch
+Patch5:  %{name}-2.5.0-Fix-test-passphrase-when-device-in-reencryption.patch
+Patch6:  %{name}-2.5.0-Add-more-tests-for-test-passphrase-parameter.patch
 
 %description
 The cryptsetup package contains a utility for setting up
@@ -85,6 +87,8 @@ can be used for offline reencryption of disk in situ.
 %patch2 -p1
 %patch3 -p1
 %patch4 -p1
+%patch5 -p1
+%patch6 -p1
 %patch0 -p1
 chmod -x misc/dracut_90reencrypt/*
 
@@ -144,6 +148,11 @@ rm -rf %{buildroot}/%{_libdir}/*.la
 %clean
 
 %changelog
+* Thu Feb 24 2022 Ondrej Kozina <okozina@redhat.com> - 2.3.7-2
+- patch: Fix cryptsetup --test-passphrase when device in
+  reencryption
+- Resolves: #2058009
+
 * Thu Jan 20 2022 Ondrej Kozina <okozina@redhat.com> - 2.3.7-1
 - update to cryptsetup 2.3.7
 - fixes CVE-2021-4122
