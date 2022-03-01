@@ -1,6 +1,6 @@
 Summary: Utility for setting up encrypted disks
 Name: cryptsetup
-Version: 2.4.1
+Version: 2.4.3
 Release: 1%{?dist}
 License: GPLv2+ and LGPLv2+
 URL: https://gitlab.com/cryptsetup/cryptsetup
@@ -14,8 +14,7 @@ Requires: libpwquality >= 1.2.0
 %global upstream_version %{version}
 Source0: https://www.kernel.org/pub/linux/utils/cryptsetup/v2.4/cryptsetup-%{upstream_version}.tar.xz
 # Following patch has to applied last
-Patch0000: %{name}-2.4.2-Do-not-try-to-set-compiler-optimization-flag-if-wipe.patch
-Patch0001: %{name}-2.4.2-Check-if-DM-create-device-failed-in-an-early-phase.patch
+Patch0000: %{name}-2.5.0-Fix-typo-in-repair-prompt.patch
 Patch9999: %{name}-add-system-library-paths.patch
 
 %description
@@ -113,6 +112,11 @@ rm -rf %{buildroot}%{_libdir}/*.la
 %ghost %attr(700, -, -) %dir /run/cryptsetup
 
 %changelog
+* Fri Jan 21 2022 Ondrej Kozina <okozina@redhat.com> - 2.4.3-1
+- Update to cryptsetup 2.4.3.
+- patch: Fix typo in repair command prompt.
+  Resolves: #2022309 #2023316 #2032782
+
 * Wed Sep 29 2021 Ondrej Kozina <okozina@redhat.com> - 2.4.1-1
 - Update to cryptsetup 2.4.1.
   Resolves: #2005035 #2005877
