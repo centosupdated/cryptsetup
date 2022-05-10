@@ -4,8 +4,8 @@ Obsoletes: cryptsetup-python3
 
 Summary: A utility for setting up encrypted disks
 Name: cryptsetup
-Version: 2.3.3
-Release: 4%{?dist}.1
+Version: 2.3.7
+Release: 2%{?dist}
 License: GPLv2+ and LGPLv2+
 Group: Applications/System
 URL: https://gitlab.com/cryptsetup/cryptsetup
@@ -23,27 +23,11 @@ Source0: https://www.kernel.org/pub/linux/utils/cryptsetup/v2.0/cryptsetup-%{ups
 Patch0:  %{name}-add-system-library-paths.patch
 # Remove the patch when (if ever) osci infrastructure gets stable enough
 Patch1:  %{name}-disable-verity-compat-test.patch
-Patch2:  %{name}-2.3.4-luks2-validation-32bit-fix.patch
-Patch3:  %{name}-2.3.4-fix-crypto-backend-to-properly-handle-ECB-mode.patch
-Patch4:  %{name}-2.3.5-fix-reencryption-cipher_null.patch
-
-# CVE-2021-4122 fix
-Patch5:  %{name}-2.3.7-Fix-CVE-2021-4122-LUKS2-reencryption-crash-recovery-.patch
-Patch6:  %{name}-2.3.7-Reenc-keyslot-must-have-key_size-1.patch
-Patch7:  %{name}-2.3.7-Do-not-run-reencryption-recovery-when-not-needed.patch
-Patch8:  %{name}-2.3.7-Move-requirement-helpers-for-later-changes.patch
-Patch9:  %{name}-2.3.7-Expose-json_segment_contains_flag-to-internal-librar.patch
-Patch10:  %{name}-2.3.7-Split-requirements-validation-from-config-section-va.patch
-Patch11:  %{name}-2.3.7-Add-segments-validation-for-reencryption.patch
-Patch12:  %{name}-2.3.7-Rename-LUKS2_keyslot_reencrypt_create-function.patch
-Patch13:  %{name}-2.3.7-Make-reencryption-flag-and-keyslot-inseparable.patch
-Patch14:  %{name}-2.3.7-Add-reencryption-mangle-test.patch
-# cryptsetup manual repair command able to upgrade/verify reencryption metadata
-Patch15:  %{name}-2.3.7-Add-CRYPT_REENCRYPT_REPAIR_NEEDED-flag.patch
-Patch16:  %{name}-2.3.7-Allow-reencryption-metadata-repair-from-cryptsetup.patch
-Patch17:  %{name}-2.3.7-Fix-reencrypt-mangle-test-for-older-jq.patch
-Patch18:  %{name}-Makefile-in.patch
-Patch19:  %{name}-tests-Makefile-in.patch
+Patch2:  %{name}-2.4.2-Do-not-try-to-set-compiler-optimization-flag-if-wipe.patch
+Patch3:  %{name}-2.4.2-Fix-bogus-memory-allocation-if-LUKS2-header-size-is-.patch
+Patch4:  %{name}-2.5.0-Fix-typo-in-repair-prompt.patch
+Patch5:  %{name}-2.5.0-Fix-test-passphrase-when-device-in-reencryption.patch
+Patch6:  %{name}-2.5.0-Add-more-tests-for-test-passphrase-parameter.patch
 
 %description
 The cryptsetup package contains a utility for setting up
@@ -105,22 +89,8 @@ can be used for offline reencryption of disk in situ.
 %patch4 -p1
 %patch5 -p1
 %patch6 -p1
-%patch7 -p1
-%patch8 -p1
-%patch9 -p1
-%patch10 -p1
-%patch11 -p1
-%patch12 -p1
-%patch13 -p1
-%patch14 -p1
-%patch15 -p1
-%patch16 -p1
-%patch17 -p1
-%patch18 -p1
-%patch19 -p1
 %patch0 -p1
 chmod -x misc/dracut_90reencrypt/*
-chmod +x tests/luks2-reencryption-mangle-test
 
 %build
 %configure --enable-fips --enable-pwquality --enable-internal-sse-argon2 --with-crypto_backend=openssl --with-default-luks-format=LUKS2
@@ -178,9 +148,19 @@ rm -rf %{buildroot}/%{_libdir}/*.la
 %clean
 
 %changelog
-* Fri Jan 14 2022 Ondrej Kozina <okozina@redhat.com> - 2.3.3-4.1
-- patch: fix CVE-2021-4122.
-- Resolves: #2036906
+* Thu Feb 24 2022 Ondrej Kozina <okozina@redhat.com> - 2.3.7-2
+- patch: Fix cryptsetup --test-passphrase when device in
+  reencryption
+- Resolves: #2058009
+
+* Thu Jan 20 2022 Ondrej Kozina <okozina@redhat.com> - 2.3.7-1
+- update to cryptsetup 2.3.7
+- fixes CVE-2021-4122
+- patch: Fix suboptimal optimization in bundled argon2.
+- patch: Fix bogus memory allocation/device read with
+         invalid LUKS2 headers
+- patch: Fix typo in luksRepair prompt.
+- Resolves: #2021815 #2022301 #2031859
 
 * Wed Feb 17 2021 Ondrej Kozina <okozina@redhat.com> - 2.3.3-4
 - patch: Fix reencryption for custom devices with data segments
