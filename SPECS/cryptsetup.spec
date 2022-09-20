@@ -1,7 +1,7 @@
 Summary: Utility for setting up encrypted disks
 Name: cryptsetup
 Version: 2.4.3
-Release: 4%{?dist}
+Release: 4%{?dist}.1
 License: GPLv2+ and LGPLv2+
 URL: https://gitlab.com/cryptsetup/cryptsetup
 BuildRequires: openssl-devel, popt-devel, device-mapper-devel
@@ -23,6 +23,7 @@ Patch0002: %{name}-2.5.0-Get-rid-of-SHA1-in-tests.patch
 Patch0003: %{name}-2.5.0-Do-not-use-too-small-key-in-tests.patch
 Patch0004: %{name}-2.5.0-Fix-test-passphrase-when-device-in-reencryption.patch
 Patch0005: %{name}-2.5.0-Add-more-tests-for-test-passphrase-parameter.patch
+Patch0006: %{name}-2.5.1-Delegate-FIPS-mode-detection-to-configured-crypto-ba.patch
 Patch9999: %{name}-add-system-library-paths.patch
 
 %description
@@ -120,6 +121,10 @@ rm -rf %{buildroot}%{_libdir}/*.la
 %ghost %attr(700, -, -) %dir /run/cryptsetup
 
 %changelog
+* Tue Aug 16 2022 Ondrej Kozina <okozina@redhat.com> - 2.4.3-4.1
+- patch: Delegate FIPS mode detection to crypto backend.
+- Resolves: #2118654
+
 * Thu Feb 24 2022 Ondrej Kozina <okozina@redhat.com> - 2.4.3-4
 - patch: Fix broken upstream test.
 - Resolves: #2056439
