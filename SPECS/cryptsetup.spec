@@ -1,7 +1,7 @@
 Summary: Utility for setting up encrypted disks
 Name: cryptsetup
 Version: 2.4.3
-Release: 5%{?dist}
+Release: 5%{?dist}.1
 License: GPLv2+ and LGPLv2+
 URL: https://gitlab.com/cryptsetup/cryptsetup
 BuildRequires: openssl-devel, popt-devel, device-mapper-devel
@@ -15,6 +15,7 @@ Requires: libpwquality >= 1.2.0
 Source0: https://www.kernel.org/pub/linux/utils/cryptsetup/v2.4/cryptsetup-%{upstream_version}.tar.xz
 # binary archive with updated compatimage.img.xz for testing (can not be patched via rpmbuild)
 Source1: tests.tar.xz
+Source2: tests_fips.tar.xz
 
 # Following patch has to applied last
 Patch0000: %{name}-2.5.0-Fix-typo-in-repair-prompt.patch
@@ -24,6 +25,9 @@ Patch0003: %{name}-2.5.0-Do-not-use-too-small-key-in-tests.patch
 Patch0004: %{name}-2.5.0-Fix-test-passphrase-when-device-in-reencryption.patch
 Patch0005: %{name}-2.5.0-Add-more-tests-for-test-passphrase-parameter.patch
 Patch0006: %{name}-2.5.1-Delegate-FIPS-mode-detection-to-configured-crypto-ba.patch
+Patch0007: %{name}-2.6.1-Run-PBKDF-benchmark-with-8-bytes-long-well-known-pas.patch
+Patch0008: %{name}-2.6.1-Change-tests-to-use-passphrases-with-minimal-8-chars.patch
+Patch9998: %{name}-Add-FIPS-related-error-message-in-keyslot-add-code.patch
 Patch9999: %{name}-add-system-library-paths.patch
 
 %description
@@ -71,6 +75,10 @@ can be used for offline reencryption of disk in situ.
 
 %prep
 %autosetup -n cryptsetup-%{upstream_version} -p 1 -a 1
+
+# workaround, since autosetup doesn't support multiple -a options (last one wins)
+# https://github.com/rpm-software-management/rpm/issues/462
+%autosetup -D -T -a 2 -N
 chmod -x misc/dracut_90reencrypt/*
 
 %build
@@ -121,6 +129,12 @@ rm -rf %{buildroot}%{_libdir}/*.la
 %ghost %attr(700, -, -) %dir /run/cryptsetup
 
 %changelog
+* Wed Dec 21 2022 Daniel Zatovic <dzatovic@redhat.com> - 2.4.3-5.1
+- patch: Run PBKDF benchmark with 8 bytes long well-known passphrase.
+- patch: Change tests to use passphrases with minimal 8 chars length.
+- patch: Add FIPS related error message in keyslot add code.
+- Resolves: #2151576
+
 * Wed Aug 10 2022 Ondrej Kozina <okozina@redhat.com> - 2.4.3-5
 - patch: Delegate FIPS mode detection to crypto backend.
 - Resolves: #2080516
