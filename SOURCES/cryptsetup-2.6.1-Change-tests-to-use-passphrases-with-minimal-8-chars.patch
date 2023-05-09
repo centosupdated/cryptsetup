@@ -18,19 +18,22 @@ Skip tests that can not satisfy minimal test passphrase length:
  tests/compat-test2             |  16 +++--
  tests/keyring-compat-test      |   2 +-
  tests/reencryption-compat-test |  10 +++
- tests/ssh-plugin-test          |   2 +-
+ tests/ssh-test-plugin          |   2 +-
  9 files changed, 110 insertions(+), 72 deletions(-)
 
 diff --git a/tests/align-test b/tests/align-test
 index eedf8b77..5941cde2 100755
 --- a/tests/align-test
 +++ b/tests/align-test
-@@ -10,6 +10,13 @@ PWD1="93R4P4pIqAH8"
+@@ -10,9 +10,16 @@ PWD1="93R4P4pIqAH8"
  PWD2="mymJeD8ivEhE"
  FAST_PBKDF="--pbkdf-force-iterations 1000"
  
 +FIPS_MODE=$(cat /proc/sys/crypto/fips_enabled 2>/dev/null)
 +
+ CRYPTSETUP_VALGRIND=../.libs/cryptsetup
+ CRYPTSETUP_LIB_VALGRIND=../.libs
+ 
 +function fips_mode()
 +{
 +	[ -n "$FIPS_MODE" ] && [ "$FIPS_MODE" -gt 0 ]
@@ -116,16 +119,16 @@ index b7c762d9..2c39191b 100644
  
 -	const char *tmp_buf, *passphrase = "blabla", *passphrase2 = "nsdkFI&Y#.sd";
 +	const char *tmp_buf, *passphrase = PASSPHRASE, *passphrase2 = "nsdkFI&Y#.sd";
- 	const char *mk_hex = "bb21158c733229347bd4e681891e213d94c685be6a5b84818afe7a78a6de7a1a";
- 	const char *mk_hex2 = "bb21158c733229347bd4e681891e213d94c685be6a5b84818afe7a78a6de7a1e";
- 	size_t key_size = strlen(mk_hex) / 2;
+ 	const char *vk_hex = "bb21158c733229347bd4e681891e213d94c685be6a5b84818afe7a78a6de7a1a";
+ 	const char *vk_hex2 = "bb21158c733229347bd4e681891e213d94c685be6a5b84818afe7a78a6de7a1e";
+ 	size_t key_size = strlen(vk_hex) / 2;
 @@ -1056,7 +1056,6 @@ static void Luks2MetadataSize(void)
  	};
  	char key[128], tmp[128];
  
 -	const char *passphrase = "blabla";
- 	const char *mk_hex = "bb21158c733229347bd4e681891e213d94c685be6a5b84818afe7a78a6de7a1a";
- 	size_t key_size = strlen(mk_hex) / 2;
+ 	const char *vk_hex = "bb21158c733229347bd4e681891e213d94c685be6a5b84818afe7a78a6de7a1a";
+ 	size_t key_size = strlen(vk_hex) / 2;
  	const char *cipher = "aes";
 @@ -1103,7 +1102,7 @@ static void Luks2MetadataSize(void)
  	OK_(crypt_init(&cd, DMDIR H_DEVICE));
@@ -184,8 +187,8 @@ index b7c762d9..2c39191b 100644
  	EQ_(r, -ETXTBSY);
  
  	/* crypt_persistent_flasgs_set (restricted) */
-@@ -3364,10 +3363,10 @@ static void Luks2Requirements(void)
- 	EQ_(flags, (uint32_t) CRYPT_REQUIREMENT_UNKNOWN);
+@@ -3400,10 +3399,10 @@ static void Luks2Requirements(void)
+ 	EQ_(flags, CRYPT_REQUIREMENT_UNKNOWN);
  
  	/* crypt_activate_by_passphrase (restricted for activation only) */
 -	FAIL_((r = crypt_activate_by_passphrase(cd, CDEVICE_1, 0, "aaa", 3, 0)), "Unmet requirements detected");
@@ -415,6 +418,15 @@ index b7c762d9..2c39191b 100644
  
  	OK_(crypt_deactivate(cd, CDEVICE_1));
  
+@@ -4825,7 +4830,7 @@ static void LuksKeyslotAdd(void)
+ 	crypt_keyslot_context_free(um2);
+ 
+ 	// generate new unbound key
+-	OK_(crypt_keyslot_context_init_by_volume_key(cd, NULL, 1, &um1));
++	OK_(crypt_keyslot_context_init_by_volume_key(cd, NULL, 9, &um1));
+ 	OK_(crypt_keyslot_context_init_by_keyfile(cd, KEYFILE1, 0, 0, &um2));
+ 	EQ_(crypt_keyslot_add_by_keyslot_context(cd, CRYPT_ANY_SLOT, um1, 10, um2, CRYPT_VOLUME_KEY_NO_SEGMENT), 10);
+ 	EQ_(crypt_keyslot_status(cd, 10), CRYPT_SLOT_UNBOUND);
 diff --git a/tests/api-test.c b/tests/api-test.c
 index 2b2f0813..9bb6d2f1 100644
 --- a/tests/api-test.c
@@ -430,14 +442,15 @@ index 2b2f0813..9bb6d2f1 100644
  
  #define DEVICE_TEST_UUID "12345678-1234-1234-1234-123456789abc"
  
-@@ -321,6 +321,6 @@ static void AddDevicePlain(void)
+@@ -327,7 +327,7 @@ static void AddDevicePlain(void)
  	char key[128], key2[128], path[128];
+ 	struct crypt_keyslot_context *kc = NULL;
  
 -	const char *passphrase = PASSPHRASE;
 +	const char *passphrase = "blabla";
  	// hashed hex version of PASSPHRASE
- 	const char *mk_hex = "ccadd99b16cd3d200c22d6db45d8b6630ef3d936767127347ec8a76ab992c2ea";
- 	size_t key_size = strlen(mk_hex) / 2;
+ 	const char *vk_hex = "ccadd99b16cd3d200c22d6db45d8b6630ef3d936767127347ec8a76ab992c2ea";
+ 	size_t key_size = strlen(vk_hex) / 2;
 @@ -772,6 +772,10 @@ static void SuspendDevice(void)
  	OK_(crypt_deactivate(cd, CDEVICE_1));
  	CRYPT_FREE(cd);
@@ -449,15 +462,24 @@ index 2b2f0813..9bb6d2f1 100644
  	OK_(get_luks_offsets(0, key_size, 1024*2, 0, NULL, &r_payload_offset));
  	OK_(create_dmdevice_over_loop(L_DEVICE_OK, r_payload_offset + 1));
  
-@@ -795,7 +799,7 @@ static void AddDeviceLuks(void)
+@@ -806,7 +810,7 @@ static void AddDeviceLuks(void)
  	};
  	char key[128], key2[128], key3[128];
  
 -	const char *passphrase = "blabla", *passphrase2 = "nsdkFI&Y#.sd";
 +	const char *passphrase = PASSPHRASE, *passphrase2 = "nsdkFI&Y#.sd";
- 	const char *mk_hex = "bb21158c733229347bd4e681891e213d94c685be6a5b84818afe7a78a6de7a1a";
- 	const char *mk_hex2 = "bb21158c733229347bd4e681891e213d94c685be6a5b84818afe7a78a6de7a1e";
- 	size_t key_size = strlen(mk_hex) / 2;
+ 	const char *vk_hex = "bb21158c733229347bd4e681891e213d94c685be6a5b84818afe7a78a6de7a1a";
+ 	const char *vk_hex2 = "bb21158c733229347bd4e681891e213d94c685be6a5b84818afe7a78a6de7a1e";
+ 	size_t key_size = strlen(vk_hex) / 2;
+@@ -2105,7 +2109,7 @@ static void LuksKeyslotAdd(void)
+ 	};
+ 	char key[128], key3[128];
+ 
+-	const char *passphrase = "blabla", *passphrase2 = "nsdkFI&Y#.sd";
++	const char *passphrase = PASSPHRASE, *passphrase2 = "nsdkFI&Y#.sd";
+ 	const char *vk_hex = "bb21158c733229347bd4e681891e213d94c685be6a5b84818afe7a78a6de7a1a";
+ 	const char *vk_hex2 = "bb21158c733229347bd4e681891e213d94c685be6a5b84818afe7a78a6de7a1e";
+ 	size_t key_size = strlen(vk_hex) / 2;
 diff --git a/tests/compat-test b/tests/compat-test
 index 356b7283..6dc80041 100755
 --- a/tests/compat-test
@@ -474,18 +496,18 @@ index 356b7283..6dc80041 100755
  $CRYPTSETUP -q luksClose  $DEV_NAME || fail
 +fi
  # open by volume key
- echo $PWD1 | $CRYPTSETUP -q luksFormat --type luks1 $FAST_PBKDF_OPT -s 256 --master-key-file $KEY1 $LOOPDEV || fail
- $CRYPTSETUP luksOpen --master-key-file /dev/urandom $LOOPDEV $DEV_NAME 2>/dev/null && fail
-@@ -498,7 +501,7 @@ echo -e "$PWD1\n$PWD2\n" | $CRYPTSETUP luksAddKey -q $FAST_PBKDF_OPT $LOOPDEV --
+ echo $PWD1 | $CRYPTSETUP -q luksFormat --type luks1 $FAST_PBKDF_OPT -s 256 --volume-key-file $KEY1 $LOOPDEV || fail
+ $CRYPTSETUP luksOpen --volume-key-file /dev/urandom $LOOPDEV $DEV_NAME 2>/dev/null && fail
+@@ -503,7 +506,7 @@ echo -e "$PWD1\n$PWD2\n" | $CRYPTSETUP luksAddKey -q $FAST_PBKDF_OPT $LOOPDEV --
  echo $PWD2 | $CRYPTSETUP luksOpen $LOOPDEV --test-passphrase --key-slot 1 || fail
  $CRYPTSETUP luksDump $LOOPDEV | grep -q "Key Slot 1: ENABLED" || fail
  # keyfile/passphrase
--echo -e "$PWD2\n" | $CRYPTSETUP luksAddKey $FAST_PBKDF_OPT $LOOPDEV $KEY1 --key-slot 2 --new-keyfile-size 3 || fail
+-echo -e "$PWD2\n" | $CRYPTSETUP luksAddKey -q $FAST_PBKDF_OPT $LOOPDEV $KEY1 --key-slot 2 --new-keyfile-size 3 || fail
 +echo -e "$PWD2\n" | $CRYPTSETUP luksAddKey -q $FAST_PBKDF_OPT $LOOPDEV $KEY1 --key-slot 2 --new-keyfile-size 8 || fail
  $CRYPTSETUP luksDump $LOOPDEV | grep -q "Key Slot 2: ENABLED" || fail
  
  prepare "[18] RemoveKey passphrase and keyfile" reuse
-@@ -723,12 +726,15 @@ echo $PWDW | $CRYPTSETUP luksResume $DEV_NAME 2>/dev/null && fail
+@@ -728,12 +731,15 @@ echo $PWDW | $CRYPTSETUP luksResume $DEV_NAME 2>/dev/null && fail
  [ $? -ne 2 ] && fail "luksResume should return EPERM exit code"
  echo $PWD1 | $CRYPTSETUP luksResume $DEV_NAME  || fail
  $CRYPTSETUP -q luksClose $DEV_NAME || fail
@@ -499,13 +521,13 @@ index 356b7283..6dc80041 100755
  $CRYPTSETUP -q luksClose $DEV_NAME || fail
 +fi
  
- prepare "[27] luksOpen with specified key slot number" wipe
+ prepare "[27] luksOpen/luksResume with specified key slot number" wipe
  # first, let's try passphrase option
 diff --git a/tests/compat-test2 b/tests/compat-test2
 index 2f18d7b6..c54dc7ea 100755
 --- a/tests/compat-test2
 +++ b/tests/compat-test2
-@@ -421,10 +421,14 @@ if [ -d /dev/disk/by-uuid ] ; then
+@@ -427,10 +427,14 @@ if [ -d /dev/disk/by-uuid ] ; then
  	$CRYPTSETUP luksOpen -d $KEY1 UUID=$TEST_UUID $DEV_NAME || fail
  	$CRYPTSETUP -q luksClose  $DEV_NAME || fail
  fi
@@ -518,22 +540,22 @@ index 2f18d7b6..c54dc7ea 100755
 +fi
 +
  # open by volume key
- echo $PWD1 | $CRYPTSETUP -q luksFormat $FAST_PBKDF_OPT -s 256 --master-key-file $KEY1 --type luks2 $LOOPDEV || fail
- $CRYPTSETUP luksOpen --master-key-file /dev/urandom $LOOPDEV $DEV_NAME 2>/dev/null && fail
-@@ -471,7 +475,7 @@ echo -e "$PWD1\n$PWD2\n" | $CRYPTSETUP luksAddKey -q $FAST_PBKDF_OPT $LOOPDEV --
+ echo $PWD1 | $CRYPTSETUP -q luksFormat $FAST_PBKDF_OPT -s 256 --volume-key-file $KEY1 --type luks2 $LOOPDEV || fail
+ $CRYPTSETUP luksOpen --volume-key-file /dev/urandom $LOOPDEV $DEV_NAME 2>/dev/null && fail
+@@ -477,7 +481,7 @@ echo -e "$PWD1\n$PWD2\n" | $CRYPTSETUP luksAddKey -q $FAST_PBKDF_OPT $LOOPDEV --
  echo $PWD2 | $CRYPTSETUP luksOpen $LOOPDEV --test-passphrase --key-slot 1 || fail
  $CRYPTSETUP luksDump $LOOPDEV | grep -q "1: luks2" || fail
  # keyfile/passphrase
--echo -e "$PWD2\n" | $CRYPTSETUP luksAddKey $FAST_PBKDF_OPT $LOOPDEV $KEY1 --key-slot 2 --new-keyfile-size 3 || fail
+-echo -e "$PWD2\n" | $CRYPTSETUP luksAddKey -q $FAST_PBKDF_OPT $LOOPDEV $KEY1 --key-slot 2 --new-keyfile-size 3 || fail
 +echo -e "$PWD2\n" | $CRYPTSETUP luksAddKey -q $FAST_PBKDF_OPT $LOOPDEV $KEY1 --key-slot 2 --new-keyfile-size 8 || fail
  $CRYPTSETUP luksDump $LOOPDEV | grep -q "2: luks2" || fail
  
  prepare "[18] RemoveKey passphrase and keyfile" reuse
-@@ -949,14 +953,14 @@ $CRYPTSETUP luksDump $LOOPDEV | grep -q "1: luks2" || fail
+@@ -1001,14 +1005,14 @@ $CRYPTSETUP luksDump $LOOPDEV | grep -q "1: luks2" || fail
  $CRYPTSETUP luksDump $LOOPDEV | grep "PBKDF:" | grep -q "pbkdf2" || fail
  echo $PWD1 | $CRYPTSETUP -q luksConvertKey $LOOPDEV -S 1 --pbkdf argon2i -i1 --pbkdf-memory 32 || can_fail_fips
  $CRYPTSETUP luksDump $LOOPDEV | grep -q "1: luks2" || can_fail_fips
--echo $PWD3 | $CRYPTSETUP luksAddKey $FAST_PBKDF_OPT -S 21 --unbound -s 16 $LOOPDEV || fail
+-echo $PWD3 | $CRYPTSETUP luksAddKey -q $FAST_PBKDF_OPT -S 21 --unbound -s 16 $LOOPDEV || fail
 +echo $PWD3 | $CRYPTSETUP luksAddKey -q $FAST_PBKDF_OPT -S 21 --unbound -s 72 $LOOPDEV || fail
  echo $PWD3 | $CRYPTSETUP luksConvertKey --pbkdf-force-iterations 1001 --pbkdf pbkdf2 -S 21 $LOOPDEV || fail
  
@@ -541,21 +563,21 @@ index 2f18d7b6..c54dc7ea 100755
  $CRYPTSETUP -q luksFormat $FAST_PBKDF_OPT --type luks2 $LOOPDEV $KEY5 --key-slot 5 || fail
  # unbound key may have arbitrary size
 -echo $PWD1 | $CRYPTSETUP luksAddKey $FAST_PBKDF_OPT --unbound -s 16 $LOOPDEV || fail
--echo $PWD2 | $CRYPTSETUP luksAddKey $FAST_PBKDF_OPT --unbound -s 32 -S 2 $LOOPDEV || fail
+-echo $PWD2 | $CRYPTSETUP luksAddKey -q $FAST_PBKDF_OPT --unbound -s 32 -S 2 $LOOPDEV || fail
 +echo $PWD1 | $CRYPTSETUP luksAddKey $FAST_PBKDF_OPT --unbound -s 72 $LOOPDEV || fail
 +echo $PWD2 | $CRYPTSETUP luksAddKey -q $FAST_PBKDF_OPT --unbound -s 72 -S 2 $LOOPDEV || fail
  $CRYPTSETUP luksDump $LOOPDEV | grep -q "2: luks2 (unbound)" || fail
  dd if=/dev/urandom of=$KEY_FILE0 bs=64 count=1 > /dev/null 2>&1 || fail
- echo $PWD3 | $CRYPTSETUP luksAddKey $FAST_PBKDF_OPT --unbound -s 512 -S 3 --master-key-file $KEY_FILE0 $LOOPDEV || fail
-@@ -1048,10 +1052,10 @@ $CRYPTSETUP luksChangeKey $LOOPDEV $FAST_PBKDF_OPT -d $KEY2 $KEY1 --key-slot 2 -
+ echo $PWD3 | $CRYPTSETUP luksAddKey -q $FAST_PBKDF_OPT --unbound -s 512 -S 3 --volume-key-file $KEY_FILE0 $LOOPDEV || fail
+@@ -1100,10 +1104,10 @@ $CRYPTSETUP luksChangeKey $LOOPDEV $FAST_PBKDF_OPT -d $KEY2 $KEY1 --key-slot 2 -
  [ "$($CRYPTSETUP luksDump $IMG | grep -A8 -m1 "2: luks2" | grep "Cipher:"    | sed -e 's/[[:space:]]\+Cipher:\ \+//g')" = $KEYSLOT_CIPHER ] || fail
  [ "$($CRYPTSETUP luksDump $IMG | grep -A8 -m1 "2: luks2" | grep "Cipher key:"| sed -e 's/[[:space:]]\+Cipher\ key:\ \+//g')" = "128 bits" ] || fail
  # unbound keyslot
--echo $PWD3 | $CRYPTSETUP luksAddKey $FAST_PBKDF_OPT --key-slot 21 --unbound -s 32 --keyslot-cipher $KEYSLOT_CIPHER --keyslot-key-size 128 $LOOPDEV || fail
+-echo $PWD3 | $CRYPTSETUP luksAddKey -q $FAST_PBKDF_OPT --key-slot 21 --unbound -s 32 --keyslot-cipher $KEYSLOT_CIPHER --keyslot-key-size 128 $LOOPDEV || fail
 +echo $PWD3 | $CRYPTSETUP luksAddKey -q $FAST_PBKDF_OPT --key-slot 21 --unbound -s 72 --keyslot-cipher $KEYSLOT_CIPHER --keyslot-key-size 128 $LOOPDEV || fail
  [ "$($CRYPTSETUP luksDump $IMG | grep -A8 -m1 "21: luks2" | grep "Cipher:"    | sed -e 's/[[:space:]]\+Cipher:\ \+//g')" = $KEYSLOT_CIPHER ] || fail
  [ "$($CRYPTSETUP luksDump $IMG | grep -A8 -m1 "21: luks2" | grep "Cipher key:"| sed -e 's/[[:space:]]\+Cipher\ key:\ \+//g')" = "128 bits" ] || fail
--echo $PWD3 | $CRYPTSETUP luksAddKey $FAST_PBKDF_OPT --key-slot 22 --unbound -s 32 $LOOPDEV || fail
+-echo $PWD3 | $CRYPTSETUP luksAddKey -q $FAST_PBKDF_OPT --key-slot 22 --unbound -s 32 $LOOPDEV || fail
 +echo $PWD3 | $CRYPTSETUP luksAddKey -q $FAST_PBKDF_OPT --key-slot 22 --unbound -s 72 $LOOPDEV || fail
  echo $PWD3 | $CRYPTSETUP luksConvertKey --key-slot 22 $LOOPDEV --keyslot-cipher $KEYSLOT_CIPHER --keyslot-key-size 128 $LOOPDEV || fail
  [ "$($CRYPTSETUP luksDump $IMG | grep -A8 -m1 "22: luks2" | grep "Cipher:"    | sed -e 's/[[:space:]]\+Cipher:\ \+//g')" = $KEYSLOT_CIPHER ] || fail
@@ -614,27 +636,27 @@ index 433f4d4c..f6a84137 100755
  echo "[10] Removal of encryption"
  prepare 8192
  echo $PWD1 | $CRYPTSETUP -q luksFormat --type luks1 $FAST_PBKDF $LOOPDEV1 || fail
-@@ -405,6 +405,7 @@ echo $PWD1 | $REENC $LOOPDEV1 -q $FAST_P
- check_hash $PWD1 $HASH4 $IMG_HDR
- $CRYPTSETUP isLuks $LOOPDEV1 && fail
- $CRYPTSETUP isLuks $IMG_HDR || fail
+@@ -460,6 +469,7 @@ if [ "$HAVE_BLKID" -gt 0 ]; then
+ 	echo $PWD1 | $REENC --header $IMG_HDR $HEADER_LUKS2_PV -q $FAST_PBKDF --new --type luks1 2>/dev/null && fail
+ 	test -f $IMG_HDR && fail
+ fi
 +fi # if [ ! fips_mode ]
  
  remove_mapping
  exit 0
-diff --git a/tests/ssh-plugin-test b/tests/ssh-plugin-test
+diff --git a/tests/ssh-test-plugin b/tests/ssh-test-plugin
 index 0a440b93..5b3966e7 100755
---- a/tests/ssh-plugin-test
-+++ b/tests/ssh-plugin-test
-@@ -9,7 +9,7 @@ CRYPTSETUP_SSH=$CRYPTSETUP_PATH/cryptsetup-ssh
+--- a/tests/ssh-test-plugin
++++ b/tests/ssh-test-plugin
+@@ -11,7 +11,7 @@ CRYPTSETUP_SSH=$CRYPTSETUP_PATH/cryptsetup-ssh
  IMG="ssh_test.img"
  MAP="sshtest"
  USER="sshtest"
 -PASSWD="sshtest"
 +PASSWD="sshtest1"
  PASSWD2="sshtest2"
- LOOPDEV=$(losetup -f 2>/dev/null)
  SSH_OPTIONS="-o StrictHostKeyChecking=no"
+ 
 -- 
 2.38.1
 

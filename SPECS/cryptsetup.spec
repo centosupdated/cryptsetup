@@ -1,32 +1,31 @@
 Summary: Utility for setting up encrypted disks
 Name: cryptsetup
-Version: 2.4.3
-Release: 5%{?dist}.1
+Version: 2.6.0
+Release: 2%{?dist}
 License: GPLv2+ and LGPLv2+
 URL: https://gitlab.com/cryptsetup/cryptsetup
 BuildRequires: openssl-devel, popt-devel, device-mapper-devel
 BuildRequires: libuuid-devel, gcc, json-c-devel
 BuildRequires: libpwquality-devel, libblkid-devel
 BuildRequires: make
+BuildRequires: asciidoctor
 Requires: cryptsetup-libs = %{version}-%{release}
 Requires: libpwquality >= 1.2.0
+Obsoletes: %{name}-reencrypt <= %{version}
+Provides: %{name}-reencrypt = %{version}
 
 %global upstream_version %{version}
-Source0: https://www.kernel.org/pub/linux/utils/cryptsetup/v2.4/cryptsetup-%{upstream_version}.tar.xz
-# binary archive with updated compatimage.img.xz for testing (can not be patched via rpmbuild)
+Source0: https://www.kernel.org/pub/linux/utils/cryptsetup/v2.6/cryptsetup-%{upstream_version}.tar.xz
+
+# binary archive with updated tests/conversion_imgs.tar.xz and tests/luks2_header_requirements.tar.xz
+# for testing (can not be patched via rpmbuild)
 Source1: tests.tar.xz
-Source2: tests_fips.tar.xz
 
 # Following patch has to applied last
-Patch0000: %{name}-2.5.0-Fix-typo-in-repair-prompt.patch
-Patch0001: %{name}-2.5.0-Fix-PBKDF-benchmark-in-OpenSSL3-FIPS-mode.patch
-Patch0002: %{name}-2.5.0-Get-rid-of-SHA1-in-tests.patch
-Patch0003: %{name}-2.5.0-Do-not-use-too-small-key-in-tests.patch
-Patch0004: %{name}-2.5.0-Fix-test-passphrase-when-device-in-reencryption.patch
-Patch0005: %{name}-2.5.0-Add-more-tests-for-test-passphrase-parameter.patch
-Patch0006: %{name}-2.5.1-Delegate-FIPS-mode-detection-to-configured-crypto-ba.patch
-Patch0007: %{name}-2.6.1-Run-PBKDF-benchmark-with-8-bytes-long-well-known-pas.patch
-Patch0008: %{name}-2.6.1-Change-tests-to-use-passphrases-with-minimal-8-chars.patch
+Patch0000: %{name}-2.6.1-Run-PBKDF-benchmark-with-8-bytes-long-well-known-pas.patch
+Patch0001: %{name}-2.6.1-Change-tests-to-use-passphrases-with-minimal-8-chars.patch
+Patch0002: %{name}-2.6.1-Enable-crypt_header_is_detached-for-empty-contexts.patch
+Patch0003: %{name}-2.6.1-Abort-encryption-when-header-and-data-devices-are-sa.patch
 Patch9998: %{name}-Add-FIPS-related-error-message-in-keyslot-add-code.patch
 Patch9999: %{name}-add-system-library-paths.patch
 
@@ -65,24 +64,12 @@ Requires: cryptsetup-libs = %{version}-%{release}
 The integritysetup package contains a utility for setting up
 disk integrity protection using dm-integrity kernel module.
 
-%package reencrypt
-Summary: A utility for offline reencryption of LUKS encrypted disks
-Requires: cryptsetup-libs = %{version}-%{release}
-
-%description reencrypt
-This package contains cryptsetup-reencrypt utility which
-can be used for offline reencryption of disk in situ.
-
 %prep
 %autosetup -n cryptsetup-%{upstream_version} -p 1 -a 1
 
-# workaround, since autosetup doesn't support multiple -a options (last one wins)
-# https://github.com/rpm-software-management/rpm/issues/462
-%autosetup -D -T -a 2 -N
-chmod -x misc/dracut_90reencrypt/*
-
 %build
-%configure --enable-fips --enable-pwquality --enable-internal-sse-argon2 --disable-ssh-token
+rm -f man/*.8
+%configure --enable-fips --enable-pwquality --enable-internal-sse-argon2 --disable-ssh-token --enable-asciidoc
 %make_build
 
 %install
@@ -95,8 +82,9 @@ rm -rf %{buildroot}%{_libdir}/*.la
 
 %files
 %license COPYING
-%doc AUTHORS FAQ docs/*ReleaseNotes
+%doc AUTHORS FAQ.md docs/*ReleaseNotes
 %{_mandir}/man8/cryptsetup.8.gz
+%{_mandir}/man8/cryptsetup-*.8.gz
 %{_sbindir}/cryptsetup
 
 %files -n veritysetup
@@ -108,12 +96,6 @@ rm -rf %{buildroot}%{_libdir}/*.la
 %license COPYING
 %{_mandir}/man8/integritysetup.8.gz
 %{_sbindir}/integritysetup
-
-%files reencrypt
-%license COPYING
-%doc misc/dracut_90reencrypt
-%{_mandir}/man8/cryptsetup-reencrypt.8.gz
-%{_sbindir}/cryptsetup-reencrypt
 
 %files devel
 %doc docs/examples/*
@@ -129,11 +111,14 @@ rm -rf %{buildroot}%{_libdir}/*.la
 %ghost %attr(700, -, -) %dir /run/cryptsetup
 
 %changelog
-* Wed Dec 21 2022 Daniel Zatovic <dzatovic@redhat.com> - 2.4.3-5.1
-- patch: Run PBKDF benchmark with 8 bytes long well-known passphrase.
-- patch: Change tests to use passphrases with minimal 8 chars length.
-- patch: Add FIPS related error message in keyslot add code.
-- Resolves: #2151576
+* Wed Dec 14 2022 Daniel Zatovic <dzatovic@redhat.com> - 2.6.0-2
+- Fix FIPS related bugs.
+- Abort encryption when header and data devices are same.
+- Resolves: #2150251 #2148841
+
+* Wed Nov 30 2022 Daniel Zatovic <dzatovic@redhat.com> - 2.6.0-1
+- Update to cryptsetup 2.6.0.
+- Resolves: #2003748 #2108404 #1862173
 
 * Wed Aug 10 2022 Ondrej Kozina <okozina@redhat.com> - 2.4.3-5
 - patch: Delegate FIPS mode detection to crypto backend.
